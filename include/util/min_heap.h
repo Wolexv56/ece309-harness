@@ -27,40 +27,96 @@
 #include <vector>
 
 template <typename T, typename Less = std::less<T>>
-class MinHeap {
+class MinHeap
+{
 public:
     explicit MinHeap(Less less = Less()) : less_(std::move(less)) {}
 
     // Adds value. O(log n).
-    void push(T value) {
-        // TODO: append to data_, then sift the new element up.
-        // Clue: compare with less_(a, b), never a < b. Some element types
-        // (e.g. the provided memory_store.cpp's Scored struct) have no
-        // operator<, and a min-heap of std::greater must still work.
-        (void)value;
+    void push(T value)
+    {
+        data_.push_back(std::move(value));
+
+        std::size_t i = data_.size() - 1;
+
+        while (i > 0)
+        {
+            std::size_t parent = (i - 1) / 2;
+
+            if (!less_(data_[i], data_[parent]))
+            {
+                break;
+            }
+
+            std::swap(data_[i], data_[parent]);
+            i = parent;
+        }
     }
 
     // The smallest element. Throws std::out_of_range if empty. O(1).
-    const T& top() const {
-        // TODO
-        throw std::out_of_range("MinHeap::top not implemented");
+    const T &top() const
+    {
+        if (data_.empty())
+        {
+            throw std::out_of_range("MinHeap is empty");
+        }
+
+        return data_.front();
     }
 
     // Removes and returns the smallest element. Throws std::out_of_range if
     // empty. O(log n).
-    T pop() {
-        // TODO: save the root, move the last element to the root, shrink,
-        // sift down, return the saved root.
-        // Clue: check empty() first. With one element, there is no "last
-        // element" to move: just take it and pop_back().
-        // Clue: T result = std::move(data_[0]); then move the last element
-        // into slot 0 (moving avoids copying big strings).
-        throw std::out_of_range("MinHeap::pop not implemented");
+    T pop()
+    {
+        if (data_.empty())
+        {
+            throw std::out_of_range("MinHeap is empty");
+        }
+
+        T result = std::move(data_.front());
+
+        if (data_.size() == 1)
+        {
+            data_.pop_back();
+            return result;
+        }
+
+        data_.front() = std::move(data_.back());
+        data_.pop_back();
+
+        std::size_t i = 0;
+
+        while (true)
+        {
+            std::size_t left = 2 * i + 1;
+            std::size_t right = 2 * i + 2;
+            std::size_t smallest = i;
+
+            if (left < data_.size() && less_(data_[left], data_[smallest]))
+            {
+                smallest = left;
+            }
+
+            if (right < data_.size() && less_(data_[right], data_[smallest]))
+            {
+                smallest = right;
+            }
+
+            if (smallest == i)
+            {
+                break;
+            }
+
+            std::swap(data_[i], data_[smallest]);
+            i = smallest;
+        }
+
+        return result;
     }
 
     std::size_t size() const noexcept { return data_.size(); }
-    bool        empty() const noexcept { return data_.empty(); }
-    void        clear() noexcept { data_.clear(); }
+    bool empty() const noexcept { return data_.empty(); }
+    void clear() noexcept { data_.clear(); }
 
 private:
     // ===== YOUR HELPERS AND MEMBERS =====
@@ -73,7 +129,7 @@ private:
     // 2*i+2 < data_.size() before reading it. Swap with the SMALLER child.
 
     std::vector<T> data_;
-    Less           less_;
+    Less less_;
 };
 
 // Returns the k LARGEST items of `items` (by `less`), largest first.
@@ -83,23 +139,36 @@ private:
 // the smallest of them on top), so it runs in O(n log k) time and O(k) extra
 // space. Items that compare equal may come out in any order.
 template <typename T, typename Less = std::less<T>>
-std::vector<T> top_k(const std::vector<T>& items, std::size_t k, Less less = Less()) {
-    // TODO: keep a MinHeap<T, Less> of at most k items. For each item: if
-    // the heap has fewer than k items, push it; otherwise, if the heap's top
-    // is less than the item, pop the top and push the item. At the end, pop
-    // everything (smallest first) and return it reversed.
-    //
-    // Clues:
-    //  * k == 0: return {} BEFORE the loop (top() on an empty heap throws).
-    //  * Build the heap WITH the comparator:  MinHeap<T, Less> heap(less);
-    //    Writing  MinHeap<T, Less> heap;  fails for lambdas ("use of deleted
-    //    function ... lambda") because a lambda can't be default-constructed.
-    //  * "top is less than the item" means  less(heap.top(), item),  not
-    //    heap.top() < item.  Read less(a, b) as "a is WORSE than b": the heap
-    //    keeps the k best items with the worst of them on top.
-    //  * std::reverse (from <algorithm>) flips a vector.
-    (void)items;
-    (void)k;
-    (void)less;
-    return {};
+std::vector<T> top_k(const std::vector<T> &items, std::size_t k, Less less = Less())
+{
+    if (k == 0 || items.empty())
+    {
+        return {};
+    }
+
+    MinHeap<T, Less> heap(less);
+
+    for (const auto &item : items)
+    {
+        if (heap.size() < k)
+        {
+            heap.push(item);
+        }
+        else if (less(heap.top(), item))
+        {
+            heap.pop();
+            heap.push(item);
+        }
+    }
+
+    std::vector<T> result;
+
+    while (!heap.empty())
+    {
+        result.push_back(heap.pop());
+    }
+
+    std::reverse(result.begin(), result.end());
+
+    return result;
 }
